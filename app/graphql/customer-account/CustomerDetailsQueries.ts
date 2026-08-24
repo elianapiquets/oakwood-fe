@@ -37,10 +37,3 @@ export const UPDATE_CUSTOMER_MUTATION = `#graphql-customer-account
   }
 ` as const;
 
-export const SET_ACTIVE_COMPANY_MUTATION = `#graphql-customer-account
-  mutation SetActiveCompany($metafields: [MetafieldsSetInput!]!) {
-    metafieldsSet(metafields: $metafields) {
-      userErrors { code field message }
-    }
-  }
-` as const;

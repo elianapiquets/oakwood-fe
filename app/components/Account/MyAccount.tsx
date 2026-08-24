@@ -2,20 +2,6 @@ import {Form} from 'react-router';
 
 import {UserInformation} from './User/UserInformation';
 
-// import {Company} from './Company';
-
-type CustomerMetafield = {key: string; value: string} | null;
-
-type RoleAssignment = {role: {name: string} | null; contact: {id: string}};
-
-type CompanyContact = {
-  id: string;
-  company: {id: string; name: string};
-  locations?: {
-    nodes: Array<{roleAssignments: {nodes: RoleAssignment[]}}>;
-  } | null;
-};
-
 type Customer = {
   id?: string | null;
   firstName?: string | null;
@@ -32,44 +18,14 @@ type Customer = {
     company?: string | null;
     phoneNumber?: string | null;
   } | null;
-  companyContacts?: {nodes: CompanyContact[]} | null;
-  metafields?: CustomerMetafield[] | null;
 };
-
-type BackendCompany = {id: string; name: string};
 
 type MyAccountProps = {
   customer?: Customer | null;
-  allCompanies?: BackendCompany[];
 };
 
-function MyAccount({customer, allCompanies = []}: MyAccountProps) {
+function MyAccount({customer}: MyAccountProps) {
   const email = customer?.emailAddress?.emailAddress ?? '';
-
-  const companyContacts = customer?.companyContacts?.nodes ?? [];
-
-  // A customer can only ever belong to one real company (Shopify enforces
-  // this), so a role lookup by company id is unambiguous.
-  const companyRoles: Record<string, string> = {};
-  for (const contact of companyContacts) {
-    const roleAssignment = (contact.locations?.nodes ?? [])
-      .flatMap((location) => location.roleAssignments.nodes)
-      .find((assignment) => assignment.contact.id === contact.id);
-    companyRoles[contact.company.id] = roleAssignment?.role?.name ?? 'Member';
-  }
-  const memberCompanyIds = new Set(Object.keys(companyRoles));
-
-  const metaMap: Record<string, string> = {};
-  for (const m of customer?.metafields ?? []) {
-    if (m) metaMap[m.key] = m.value;
-  }
-  const savedCompanyId = metaMap.active_company_id ?? null;
-
-  // The customer's real Shopify B2B company membership is the source of
-  // truth for "which company is active" — the active_company_id metafield
-  // is only a fallback for customers who aren't a real company contact yet.
-  const [realCompanyId] = memberCompanyIds;
-  const initialCompanyId = realCompanyId ?? savedCompanyId;
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,12 +45,6 @@ function MyAccount({customer, allCompanies = []}: MyAccountProps) {
       </div>
 
       <UserInformation customer={customer} />
-      {/*<Company*/}
-      {/*  customerId={customer?.id}*/}
-      {/*  allCompanies={allCompanies}*/}
-      {/*  companyRoles={companyRoles}*/}
-      {/*  savedCompanyId={initialCompanyId}*/}
-      {/*/>*/}
     </div>
   );
 }

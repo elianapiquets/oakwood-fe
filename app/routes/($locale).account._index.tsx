@@ -5,7 +5,6 @@ import {
   CURRENT_ADDRESS_QUERY,
   UPDATE_ADDRESS_MUTATION,
   UPDATE_CUSTOMER_MUTATION,
-  SET_ACTIVE_COMPANY_MUTATION,
 } from '~/graphql/customer-account/CustomerDetailsQueries';
 
 export async function action({request, context}: Route.ActionArgs) {
@@ -21,31 +20,7 @@ export async function action({request, context}: Route.ActionArgs) {
     return val !== null && val !== '' ? String(val) : undefined;
   };
 
-  if (section === 'company_selection') {
-    const companyId = get('companyId');
-    const customerId = get('customerId');
-    if (companyId && customerId) {
-      const {data: result} = await context.customerAccount.mutate(
-        SET_ACTIVE_COMPANY_MUTATION,
-        {
-          variables: {
-            metafields: [
-              {
-                ownerId: customerId,
-                namespace: 'custom',
-                key: 'active_company_id',
-                value: companyId,
-                type: 'single_line_text_field',
-              },
-            ],
-          },
-        },
-      );
-      for (const e of result?.metafieldsSet?.userErrors ?? []) {
-        errors.push(e.message);
-      }
-    }
-  } else if (section === 'user') {
+  if (section === 'user') {
     const addressId = String(form.get('addressId') ?? '');
 
     const {data: current} = await context.customerAccount.query(
@@ -102,12 +77,7 @@ export async function loader({context}: Route.LoaderArgs) {
   const isLoggedIn = await context.customerAccount.isLoggedIn();
   if (!isLoggedIn) return context.customerAccount.login();
 
-  const env = context.env as unknown as Record<string, string>;
-  const backendUrl = env.BACKEND_URL ?? '';
-  const backendApiKey = env.BACKEND_API_KEY ?? '';
-
-  const [{data}, companiesRes] = await Promise.all([
-    context.customerAccount.query(`
+  const {data} = await context.customerAccount.query(`
       query AccountInfo {
         customer {
           id
@@ -125,54 +95,27 @@ export async function loader({context}: Route.LoaderArgs) {
             company
             phoneNumber
           }
-          companyContacts(first: 50) {
-            nodes {
-              id
-              company { id name }
-              locations(first: 10) {
-                nodes {
-                  roleAssignments(first: 10) {
-                    nodes {
-                      role { name }
-                      contact { id }
-                    }
-                  }
-                }
-              }
-            }
-          }
           metafields(identifiers: [
             {namespace: "custom", key: "job_title"},
             {namespace: "custom", key: "phone_extension"},
-            {namespace: "custom", key: "fax"},
-            {namespace: "custom", key: "active_company_id"}
+            {namespace: "custom", key: "fax"}
           ]) {
             key
             value
           }
         }
       }
-    `),
-    fetch(`${backendUrl}/api/companies`, {
-      headers: {'x-api-key': backendApiKey},
-    })
-      .then((r) => r.json())
-      .catch(() => []),
-  ]);
+  `);
 
-  const allCompanies = Array.isArray(companiesRes) ? companiesRes : [];
-
-  return {customer: data?.customer, allCompanies};
+  return {customer: data?.customer};
 }
 
 export default function Account() {
   const loaderData = useLoaderData() as any;
   const customer = loaderData?.customer;
-  const allCompanies = loaderData?.allCompanies ?? [];
-
   return (
     <div className="w-full px-6 py-8">
-      <MyAccount customer={customer} allCompanies={allCompanies} />
+      <MyAccount customer={customer} />
     </div>
   );
 }
