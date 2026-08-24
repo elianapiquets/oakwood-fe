@@ -96,12 +96,7 @@ export type BackendCompanyLocationBilling = {
    * From the Admin API's `CompanyLocation.taxSettings`, which the Customer
    * Account API has no equivalent of.
    */
-  tax: {taxId: string | null; taxExempt: boolean | null  /** Preserved when payment terms are updated — same config object. */
-  checkout?: {
-    checkoutToDraft: boolean | null;
-    editableShippingAddress: boolean | null;
-  };
-};
+  tax: {taxId: string | null; taxExempt: boolean | null};
 };
 
 /** Returns null when the endpoint isn't implemented yet, so callers degrade. */
