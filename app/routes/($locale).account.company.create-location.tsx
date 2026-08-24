@@ -10,6 +10,7 @@ import {
   fetchPaymentTermsTemplates,
 } from '~/lib/backend';
 import {COMPANY_QUERY} from '~/graphql/customer-account/CompanyOverviewQuery';
+import {companyIsApproved, isCompanyAdmin} from '~/lib/b2bRoles';
 import {
   CreateLocationForm,
   NO_PAYMENT_TERMS,
@@ -48,6 +49,24 @@ async function requireCustomerCompany(
 
   if (!company || !contact?.id) {
     throw new Response('No company for this customer', {status: 404});
+  }
+
+  // Adding a location is a company-level act. Shopify has no company-level
+  // role, so this reads the `custom.company_admin` list — and fails closed.
+  // Checked here rather than only hiding the button, since the action can be
+  // posted to directly.
+  const canAdminCompany = isCompanyAdmin(
+    (company as any).companyAdmin?.value ?? null,
+    (data?.customer?.id as string | undefined) ?? null,
+  );
+
+  if (!canAdminCompany) {
+    throw new Response('Not a company admin', {status: 403});
+  }
+
+  // A company awaiting review can't be reshaped either.
+  if (!companyIsApproved((company as any).approved?.value ?? null)) {
+    throw new Response('Company awaiting approval', {status: 403});
   }
 
   // The contact id comes from the session too, for the same reason the company

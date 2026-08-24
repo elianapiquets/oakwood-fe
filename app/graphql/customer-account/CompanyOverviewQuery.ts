@@ -26,6 +26,12 @@ export const COMPANY_QUERY = `#graphql-customer-account
             approved: metafield(namespace: "custom", key: "approved") {
               value
             }
+            # Customers allowed to administer the company itself — a
+            # list.customer_reference, so the value is a JSON array of gids.
+            # Shopify has no company-level role to use instead.
+            companyAdmin: metafield(namespace: "custom", key: "company_admin") {
+              value
+            }
           }
           locations(first: 20) {
             nodes {

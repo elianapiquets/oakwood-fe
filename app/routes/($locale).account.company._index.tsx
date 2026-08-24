@@ -4,7 +4,7 @@ import type {Route} from './+types/($locale).account.company._index';
 import {getRootSeo} from '~/lib/seo';
 import {getPathPrefix} from '~/lib/i18n';
 import {locationIdToParam} from '~/lib/orderFilters';
-import {companyIsApproved} from '~/lib/b2bRoles';
+import {companyIsApproved, isCompanyAdmin} from '~/lib/b2bRoles';
 import {
   CompanyBreadcrumb,
   CompanyCard,
@@ -32,6 +32,7 @@ export async function loader({context}: Route.LoaderArgs) {
   const {data} = await customerAccount.query(COMPANY_QUERY);
   const contact = data?.customer?.companyContacts?.nodes?.[0] ?? null;
   const company = contact?.company ?? null;
+  const customerId = (data?.customer?.id as string | undefined) ?? null;
 
   if (!company) {
     throw new Response('No company for this customer', {status: 404});
@@ -73,12 +74,22 @@ export async function loader({context}: Route.LoaderArgs) {
     company,
     locations,
     pendingApproval: !companyIsApproved(company.approved?.value ?? null),
+    /**
+     * Administering the company — adding locations, renaming it — is separate
+     * from administering a location. Shopify has no company-level role, so this
+     * comes from the `custom.company_admin` list.
+     */
+    canAdminCompany: isCompanyAdmin(
+      company.companyAdmin?.value ?? null,
+      customerId,
+    ),
     seo,
   };
 }
 
 export default function CompanyPage() {
-  const {company, locations, pendingApproval} = useLoaderData<typeof loader>();
+  const {company, locations, pendingApproval, canAdminCompany} =
+    useLoaderData<typeof loader>();
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-6 py-8">
@@ -113,7 +124,7 @@ export default function CompanyPage() {
         count={locations.length}
         className="mt-6"
         action={
-          pendingApproval ? null : (
+          pendingApproval || !canAdminCompany ? null : (
             <Link
               to="/account/company/create-location"
               prefetch="intent"

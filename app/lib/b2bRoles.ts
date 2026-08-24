@@ -108,3 +108,34 @@ export function companyIsApproved(
 ): boolean {
   return approvedValue !== 'false';
 }
+
+/**
+ * Whether this customer may administer the company itself — rename it, add or
+ * remove locations.
+ *
+ * Shopify has no company-level role: `CompanyContactRoleAssignment.companyLocation`
+ * is non-null, so every role grant is bound to one location. `Company.mainContact`
+ * exists but isn't exposed to the Customer Account API and allows only one
+ * person. So company admins are listed in a `custom.company_admin` metafield of
+ * type `list.customer_reference`, whose value arrives as a JSON array of
+ * customer gids.
+ *
+ * **Fails closed.** No metafield, an empty list, an unparseable value or a field
+ * the API won't return all mean *not* an admin. That's the opposite of
+ * `companyIsApproved`, deliberately: there, absent has to mean approved so
+ * pre-existing companies keep working, and the cost of being wrong is a blocked
+ * button. Here the cost is someone reshaping a company they don't control.
+ */
+export function isCompanyAdmin(
+  companyAdminValue: string | null | undefined,
+  customerId: string | null | undefined,
+): boolean {
+  if (!companyAdminValue || !customerId) return false;
+
+  try {
+    const ids = JSON.parse(companyAdminValue);
+    return Array.isArray(ids) && ids.includes(customerId);
+  } catch {
+    return false;
+  }
+}
