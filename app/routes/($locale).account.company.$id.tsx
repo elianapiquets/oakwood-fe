@@ -21,6 +21,7 @@ import {
 } from '~/components/Account/company/CompanyCard';
 import {LOCATION_QUERY} from '~/graphql/customer-account/CompanyLocationQuery';
 import {
+  AddContactDialog,
   LocationAddressCard,
   LocationContactActions,
   LocationPaymentTermsCard,
@@ -179,6 +180,35 @@ export async function action({context, params, request}: Route.ActionArgs) {
         // The whole setting is one boolean on Shopify's side, which is why
         // the UI offers two choices rather than the admin's three.
         taxExempt: taxSetting === 'NO_COLLECT',
+      },
+    );
+
+    if (!result.ok) return {error: result.error};
+
+    return {ok: true};
+  }
+
+  if (intent === 'add-contact') {
+    if (!permissions.contacts) {
+      return {error: 'You do not have permission to add customers here.'};
+    }
+
+    const companyId = contact?.company?.id;
+    if (!companyId) {
+      return {error: 'No company for this customer'};
+    }
+
+    const result = await updateCompanyLocationContact(
+      locationIdToParam(locationId),
+      {
+        action: 'create',
+        companyId,
+        email: String(formData.get('email') ?? '').trim(),
+        firstName: String(formData.get('firstName') ?? '').trim(),
+        lastName: String(formData.get('lastName') ?? '').trim(),
+        companyContactRoleId: String(
+          formData.get('companyContactRoleId') ?? '',
+        ),
       },
     );
 
@@ -584,7 +614,23 @@ export default function CompanyLocationPage() {
         title="Customers"
         count={contacts.length}
         className="mt-6"
-
+        action={
+          permissions.contacts ? (
+            <AddContactDialog
+              roleOptions={contactRoleOptions}
+              trigger={(open, isBusy) => (
+                <button
+                  type="button"
+                  onClick={open}
+                  disabled={isBusy}
+                  className="rounded bg-navy px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {isBusy ? 'Adding…' : '+ Add Customer'}
+                </button>
+              )}
+            />
+          ) : null
+        }
       >
         <table className="w-full text-left">
           <thead>

@@ -1,3 +1,4 @@
+export * from './AddContactDialog';
 export * from './B2BLocationProvider';
 export * from './B2BLocationSelector';
 export * from './constants';

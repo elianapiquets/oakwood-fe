@@ -454,16 +454,31 @@ export async function fetchCompanyContactRoles(
     .catch(() => []);
 }
 
-/** Changes a contact's role at a location, or removes them from it. */
+/**
+ * Adds a customer to a location, changes their role, or removes them from it.
+ *
+ * `create` returns `code: 'TAKEN'` when the email already belongs to a
+ * customer — Shopify enforces one company per customer, so that's the same
+ * refusal its own admin gives.
+ */
 export async function updateCompanyLocationContact(
   locationId: string,
-  body: {
-    action: 'change-role' | 'remove';
-    companyContactId: string;
-    roleAssignmentId?: string | null;
-    companyContactRoleId?: string;
-  },
-): Promise<{ok: true} | {ok: false; error: string}> {
+  body:
+    | {
+        action: 'change-role' | 'remove';
+        companyContactId: string;
+        roleAssignmentId?: string | null;
+        companyContactRoleId?: string;
+      }
+    | {
+        action: 'create';
+        companyId: string;
+        email: string;
+        firstName?: string;
+        lastName?: string;
+        companyContactRoleId: string;
+      },
+): Promise<{ok: true} | {ok: false; error: string; code?: string | null}> {
   try {
     const response = await fetch(
       `${BACKEND_URL}/api/company-locations/${encodeURIComponent(locationId)}/contacts`,
@@ -475,13 +490,14 @@ export async function updateCompanyLocationContact(
     );
 
     const payload = (await response.json().catch(() => null)) as
-      | {ok?: boolean; error?: string}
+      | {ok?: boolean; error?: string; code?: string | null}
       | null;
 
     if (!response.ok || !payload?.ok) {
       return {
         ok: false,
         error: payload?.error ?? `Backend responded ${response.status}`,
+        code: payload?.code ?? null,
       };
     }
 
