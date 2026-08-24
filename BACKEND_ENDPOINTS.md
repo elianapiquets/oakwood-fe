@@ -60,23 +60,19 @@ data.
 
 ## Catalogue
 
-Predates the B2B work. Each row names its caller — anything without one would be
-dead, so keep this column honest.
+Every row names the component the data reaches.
 
-| Method | Endpoint | Client | Called from |
+| Method | Endpoint | Client | Rendered by |
 |---|---|---|---|
-| `GET` | `/api/products/by-handle/[handle]` | `fetchProductByHandle` | product detail |
+| `GET` | `/api/products/by-handle/[handle]` | `fetchProductByHandle` | product detail page |
 | `GET` | `/api/search` | `searchBackend` (`app/lib/search.ts`) | `/search` |
-| `GET` | `/api/health` | — | liveness only |
+| `GET` | `/api/health` | — | liveness only, no UI |
 
-A caller here means the data **reaches a rendered component**, not merely that a
-loader calls the client. The homepage is static UI, so its loader fetched
-collections and products that nothing displayed — worth checking against the
-component, not the import, before adding a row.
-
-**Collections are not here at all.** The catalog reads them from the Storefront
-API via `loadCatalogData`, which carries buyer context so B2B pricing applies —
-the Admin API has no buyer context, so it could never serve them correctly.
+**Collections and product listings do not come from here.** The catalog reads
+them from the Storefront API through `loadCatalogData`, which carries buyer
+context so B2B pricing applies. The Admin API has no buyer context, so it cannot
+serve them correctly — prefer the Storefront API for anything a customer sees
+priced.
 
 ## Not the backend
 
@@ -101,9 +97,10 @@ Two opt-outs:
   read immediately after a mutation changes it, and a stale value reads as a save
   that silently failed.
 
-Invalidate-after-write was tried and **does not work here** — Next 16's
-`revalidateTag` sets an expiry profile rather than purging, and the immediate
-equivalent, `updateTag`, is Server-Action-only while these are Route Handlers.
+Do not reach for invalidate-after-write instead: Next 16's `revalidateTag` sets
+an expiry profile rather than purging, and the immediate equivalent, `updateTag`,
+is Server-Action-only while these are Route Handlers. `noCache` is the mechanism
+that works.
 
 ## Known limitation
 
