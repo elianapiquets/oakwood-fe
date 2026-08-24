@@ -30,7 +30,6 @@ data.
 | Method | Endpoint | Used for | Admin operation |
 |---|---|---|---|
 | `GET` | `/api/payment-terms-templates` | payment-terms dropdown options | `paymentTermsTemplates` |
-| `GET` | `/api/companies` | list companies | `companies` |
 | `POST` | `/api/companies` | self-serve company creation | `companyCreate`, `companyAssignCustomerAsContact`, `companyContactAssignRole`, `metafieldsSet`, `companyDelete` (rollback) |
 | `GET` | `/api/companies/[id]/contact-roles` | role options for the change-role dialog | `company.contactRoles` |
 | `POST` | `/api/companies/[id]/locations` | create a location | `companyLocationCreate` + `companyContactAssignRole` |
@@ -61,17 +60,32 @@ data.
 
 ## Catalogue
 
-Predates the B2B work; these read product data the storefront enriches.
+Predates the B2B work. Each row names its caller — anything without one would be
+dead, so keep this column honest.
 
-| Method | Endpoint | Used for |
-|---|---|---|
-| `GET` | `/api/products` | product list, and the chemistry map by handle |
-| `GET` | `/api/products/[sku]` | lookup by SKU |
-| `GET` | `/api/products/by-handle/[handle]` | product detail |
-| `GET` | `/api/collections`, `/api/collections/[handle]` | collections |
-| `GET` | `/api/pages/[handle]` | CMS-ish pages |
-| `GET` | `/api/search` | product search |
-| `GET` | `/api/health` | liveness |
+| Method | Endpoint | Client | Called from |
+|---|---|---|---|
+| `GET` | `/api/products` | `fetchProducts` | home page (8 recommended) |
+| `GET` | `/api/products/by-handle/[handle]` | `fetchProductByHandle` | product detail |
+| `GET` | `/api/collections` | `fetchCollections` | collections index, home |
+| `GET` | `/api/search` | `searchBackend` (`app/lib/search.ts`) | `/search` |
+| `GET` | `/api/health` | — | liveness only |
+
+Collection **detail** does not use the backend: `collections/$handle` and
+`collections/all` both go through `loadCatalogData`.
+
+### Removed as unused
+
+Built and never wired up, or superseded. Deleted from both repos along with their
+clients, lib functions and types:
+
+| Endpoint | Why it went |
+|---|---|
+| `GET /api/collections/[handle]` | superseded by `loadCatalogData` |
+| `GET /api/pages/[handle]` | `fetchPage` had no caller |
+| `GET /api/products/[sku]` | never had a client at all |
+| `GET /api/products?handles=` | `fetchChemistryMap` had no caller |
+| `GET /api/companies` | only fed the removed company picker — `POST` remains |
 
 ## Not the backend
 
