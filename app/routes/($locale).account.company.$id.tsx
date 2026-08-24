@@ -4,7 +4,6 @@ import type {Route} from './+types/($locale).account.company.$id';
 import {getRootSeo} from '~/lib/seo';
 import {getPathPrefix} from '~/lib/i18n';
 import {
-  assignCompanyLocationAddress,
   fetchCompanyLocationBilling,
   fetchCompanyContactRoles,
   fetchPaymentTermsTemplates,
@@ -20,6 +19,7 @@ import {
   InitialsBadge,
 } from '~/components/Account/company/CompanyCard';
 import {LOCATION_QUERY} from '~/graphql/customer-account/CompanyLocationQuery';
+import {COMPANY_LOCATION_ASSIGN_ADDRESS_MUTATION} from '~/graphql/customer-account/CompanyLocationAddressMutation';
 import {
   AddContactDialog,
   LocationAddressCard,
@@ -328,15 +328,38 @@ export async function action({context, params, request}: Route.ActionArgs) {
     };
   }
 
-  const result = await assignCompanyLocationAddress(
-    locationIdToParam(locationId),
-    // Blank fields are dropped, not sent as empty strings — Shopify parses
-    // `phone`, so `phone: ''` reads as an invalid number.
-    toAddressInput(parsed.data),
-    [addressType],
+  // Straight through the Customer Account API: this is the one company write it
+  // supports, so Shopify authorizes it against the signed-in customer's own
+  // role instead of the backend's shared api key.
+  const {data: assigned, errors} = await customerAccount.mutate(
+    COMPANY_LOCATION_ASSIGN_ADDRESS_MUTATION,
+    {
+      variables: {
+        locationId,
+        // Blank fields are dropped, not sent as empty strings — Shopify parses
+        // `phone`, so `phone: ''` reads as an invalid number.
+        address: toAddressInput(parsed.data),
+        addressTypes: [addressType],
+      },
+    },
   );
 
-  if (!result.ok) return {error: result.error};
+  const userErrors =
+    assigned?.companyLocationAssignAddress?.userErrors ?? [];
+
+  if (errors?.length || userErrors.length) {
+    const first = userErrors[0];
+    const path = (first?.field ?? [])
+      .filter((part: string) => part !== 'input')
+      .join('.');
+
+    return {
+      error:
+        (path ? `${path}: ${first.message}` : first?.message) ??
+        errors?.[0]?.message ??
+        'Shopify rejected the address',
+    };
+  }
 
   return {ok: true};
 }

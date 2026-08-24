@@ -34,16 +34,20 @@ data.
 | `GET` | `/api/companies/[id]/contact-roles` | role options for the change-role dialog | `company.contactRoles` |
 | `POST` | `/api/companies/[id]/locations` | create a location | `companyLocationCreate` + `companyContactAssignRole` |
 | `GET` | `/api/company-locations/[id]/billing` | payment terms, tax and checkout settings | `companyLocation.buyerExperienceConfiguration` / `taxSettings` |
-| `POST` | `/api/company-locations/[id]/address` | set shipping / billing address | `companyLocationAssignAddress` |
 | `POST` | `/api/company-locations/[id]/tax` | tax id and tax-exempt flag | `companyLocationTaxSettingsUpdate` |
 | `POST` | `/api/company-locations/[id]/payment-terms` | change payment terms | `companyLocationUpdate` |
 | `POST` | `/api/company-locations/[id]/contacts` | add a customer, change role, remove from location | `companyContactCreate`, `companyContactAssignRole`, `companyContactRevokeRole` |
 
+**Addresses are the exception.** `companyLocationAssignAddress` is the one
+company write the Customer Account API does offer, so the location route calls it
+directly through `customerAccount.mutate` — Shopify then authorizes the change
+against the signed-in customer's own role rather than the backend's shared api
+key. Prefer that whenever the Customer Account API has the mutation; check before
+adding an endpoint here.
+
 ### Why each of these can't be done directly
 
-- **Addresses** — `CompanyLocationUpdateInput` has no address fields at all;
-  `companyLocationAssignAddress` is the only route.
-- **Tax** — likewise absent from `CompanyLocationUpdateInput`;
+- **Tax** — absent from `CompanyLocationUpdateInput`;
   `companyLocationTaxSettingsUpdate` is dedicated to it.
 - **Payment terms** — these *are* on `CompanyLocationUpdateInput`, under
   `buyerExperienceConfiguration`. That object also carries `checkoutToDraft` and
