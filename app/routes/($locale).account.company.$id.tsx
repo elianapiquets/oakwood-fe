@@ -6,7 +6,9 @@ import {getPathPrefix} from '~/lib/i18n';
 import {
   assignCompanyLocationAddress,
   fetchCompanyLocationBilling,
+  fetchCompanyContactRoles,
   fetchPaymentTermsTemplates,
+  updateCompanyLocationContact,
   updateCompanyLocationPaymentTerms,
   updateCompanyLocationTax,
 } from '~/lib/backend';
@@ -20,6 +22,7 @@ import {
 import {LOCATION_QUERY} from '~/graphql/customer-account/CompanyLocationQuery';
 import {
   LocationAddressCard,
+  LocationContactActions,
   LocationPaymentTermsCard,
   LocationTaxCard,
   NO_PAYMENT_TERMS,
@@ -184,6 +187,52 @@ export async function action({context, params, request}: Route.ActionArgs) {
     return {ok: true};
   }
 
+  if (intent === 'change-role' || intent === 'remove-contact') {
+    const allowed =
+      intent === 'change-role' ? permissions.contactRoles : permissions.contacts;
+
+    if (!allowed) {
+      return {error: 'You do not have permission to change customers here.'};
+    }
+
+    const companyContactId = String(formData.get('companyContactId') ?? '');
+    const roleAssignmentId =
+      String(formData.get('roleAssignmentId') ?? '') || null;
+
+    if (!companyContactId) {
+      return {error: 'No customer supplied'};
+    }
+
+    // No acting on yourself. Removing your own assignment, or demoting yourself
+    // out of admin, locks you out of this page — recoverable only through
+    // Shopify admin. The icons are hidden for your own row, and this is the
+    // check that actually holds.
+    if (companyContactId === contact?.id) {
+      return {
+        error:
+          'You cannot change your own role or remove yourself from this location.',
+      };
+    }
+
+    const result = await updateCompanyLocationContact(
+      locationIdToParam(locationId),
+      intent === 'remove-contact'
+        ? {action: 'remove', companyContactId, roleAssignmentId}
+        : {
+            action: 'change-role',
+            companyContactId,
+            roleAssignmentId,
+            companyContactRoleId: String(
+              formData.get('companyContactRoleId') ?? '',
+            ),
+          },
+    );
+
+    if (!result.ok) return {error: result.error};
+
+    return {ok: true};
+  }
+
   if (intent === 'payment-terms') {
     if (!permissions.location) {
       return {error: 'You do not have permission to change payment terms.'};
@@ -285,10 +334,20 @@ export async function loader({context, params}: Route.LoaderArgs) {
   }
 
   // Role per contact, so the customer list can show it inline.
-  const roleByContactId = new Map<string, string>();
+  // The assignment's own id is what a revoke targets, and what a role change
+  // removes before assigning the replacement — so it's carried per contact
+  // alongside the display name.
+  const assignmentByContactId = new Map<
+    string,
+    {assignmentId: string; roleId: string | null; roleName: string | null}
+  >();
   for (const assignment of location.roleAssignments?.nodes ?? []) {
-    if (assignment?.contact?.id && assignment.role?.name) {
-      roleByContactId.set(assignment.contact.id, assignment.role.name);
+    if (assignment?.contact?.id && assignment.id) {
+      assignmentByContactId.set(assignment.contact.id, {
+        assignmentId: assignment.id,
+        roleId: assignment.role?.id ?? null,
+        roleName: assignment.role?.name ?? null,
+      });
     }
   }
 
@@ -298,6 +357,13 @@ export async function loader({context, params}: Route.LoaderArgs) {
     email: string | null;
     title: string | null;
     role: string | null;
+    roleAssignmentId: string | null;
+    roleId: string | null;
+    /**
+     * The signed-in customer's own row. Marked so the list says which one is
+     * you, and so the actions can be withheld — see below.
+     */
+    isViewer: boolean;
   };
   const contacts: LocationContact[] = (location.contacts?.nodes ?? []).map(
     (node: any) => ({
@@ -308,7 +374,11 @@ export async function loader({context, params}: Route.LoaderArgs) {
           .join(' ') || null,
       email: node.customer?.emailAddress?.emailAddress ?? null,
       title: node.title ?? null,
-      role: roleByContactId.get(node.id) ?? null,
+      role: assignmentByContactId.get(node.id)?.roleName ?? null,
+      roleAssignmentId:
+        assignmentByContactId.get(node.id)?.assignmentId ?? null,
+      roleId: assignmentByContactId.get(node.id)?.roleId ?? null,
+      isViewer: node.id === contact?.id,
     }),
   );
 
@@ -319,6 +389,11 @@ export async function loader({context, params}: Route.LoaderArgs) {
   //     is the best the Customer Account API can offer
   // Both hit the backend; run them together rather than in series.
   const paymentTermsOptionsPromise = fetchPaymentTermsTemplates();
+  // Role gids only exist on the Admin API — `Company.contactRoles` isn't in the
+  // Customer Account schema.
+  const contactRolesPromise = contact?.company?.id
+    ? fetchCompanyContactRoles(contact.company.id)
+    : Promise.resolve([]);
 
   const billing = await fetchCompanyLocationBilling(
     locationIdToParam(locationId),
@@ -367,6 +442,7 @@ export async function loader({context, params}: Route.LoaderArgs) {
     location,
     shippingAddress: toAddressValues(location.shippingAddress),
     billingAddress: toAddressValues(location.billingAddress),
+    contactRoleOptions: await contactRolesPromise,
     paymentTermsOptions: (await paymentTermsOptionsPromise).map(
       ({id, name}) => ({id, name}),
     ),
@@ -390,6 +466,7 @@ export default function CompanyLocationPage() {
     shippingAddress,
     billingAddress,
     permissions,
+    contactRoleOptions,
     paymentTermsOptions,
     companyName,
     contacts,
@@ -521,7 +598,16 @@ export default function CompanyLocationPage() {
               <th scope="col" className="px-4 py-2">
                 Role
               </th>
-              <th scope="col" className="px-4 py-2" />
+              {permissions.contactRoles ? (
+                <th scope="col" className="px-4 py-2 text-right">
+                  <span className="sr-only">Change role</span>
+                </th>
+              ) : null}
+              {permissions.contacts ? (
+                <th scope="col" className="px-4 py-2 text-right">
+                  <span className="sr-only">Remove</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -535,6 +621,11 @@ export default function CompanyLocationPage() {
                     />
                     <span className="text-sm font-semibold text-slate-900">
                       {contact.name ?? 'Unnamed contact'}
+                      {contact.isViewer ? (
+                        <span className="ml-1 font-normal text-slate-500">
+                          (you)
+                        </span>
+                      ) : null}
                     </span>
                   </span>
                 </td>
@@ -550,9 +641,21 @@ export default function CompanyLocationPage() {
                     <span className="text-xs text-slate-400">—</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-right">
-                  
-                </td>
+                {permissions.contactRoles || permissions.contacts ? (
+                  <td className="px-4 py-3 text-right" colSpan={2}>
+                    <LocationContactActions
+                      contactId={contact.id}
+                      contactLabel={contact.name ?? contact.email ?? 'This customer'}
+                      roleAssignmentId={contact.roleAssignmentId}
+                      currentRoleId={contact.roleId}
+                      roleOptions={contactRoleOptions}
+                      canChangeRole={
+                        permissions.contactRoles && !contact.isViewer
+                      }
+                      canRemove={permissions.contacts && !contact.isViewer}
+                    />
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>

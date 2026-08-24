@@ -434,3 +434,63 @@ export async function updateCompanyLocationPaymentTerms(
     };
   }
 }
+
+export type BackendContactRole = {id: string; name: string};
+
+/**
+ * The company's contact roles, with gids.
+ *
+ * Backend-only: the Customer Account API has no `Company.contactRoles`, so the
+ * role ids the assign mutation needs aren't reachable from the storefront.
+ */
+export async function fetchCompanyContactRoles(
+  companyId: string,
+): Promise<BackendContactRole[]> {
+  return fetch(
+    `${BACKEND_URL}/api/companies/${encodeURIComponent(companyId)}/contact-roles`,
+    {headers: BACKEND_HEADERS},
+  )
+    .then((r) => (r.ok ? (r.json() as Promise<BackendContactRole[]>) : []))
+    .catch(() => []);
+}
+
+/** Changes a contact's role at a location, or removes them from it. */
+export async function updateCompanyLocationContact(
+  locationId: string,
+  body: {
+    action: 'change-role' | 'remove';
+    companyContactId: string;
+    roleAssignmentId?: string | null;
+    companyContactRoleId?: string;
+  },
+): Promise<{ok: true} | {ok: false; error: string}> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/api/company-locations/${encodeURIComponent(locationId)}/contacts`,
+      {
+        method: 'POST',
+        headers: {...BACKEND_HEADERS, 'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      },
+    );
+
+    const payload = (await response.json().catch(() => null)) as
+      | {ok?: boolean; error?: string}
+      | null;
+
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.error ?? `Backend responded ${response.status}`,
+      };
+    }
+
+    return {ok: true};
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : 'Could not reach the backend',
+    };
+  }
+}

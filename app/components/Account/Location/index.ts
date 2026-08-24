@@ -5,3 +5,4 @@ export * from './CreateLocationForm';
 export * from './LocationAddressCard';
 export * from './LocationTaxCard';
 export * from './LocationPaymentTermsCard';
+export * from './LocationContactActions';

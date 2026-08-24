@@ -71,3 +71,6 @@ export const CREATE_LOCATION_DEFAULTS: CreateLocationValues = {
  * form and the location card, both of which need the gid to send.
  */
 export type PaymentTermsOption = {id: string; name: string};
+
+/** A company contact role — id and display name, e.g. "Location admin". */
+export type ContactRoleOption = {id: string; name: string};

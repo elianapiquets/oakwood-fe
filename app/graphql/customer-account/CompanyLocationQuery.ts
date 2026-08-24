@@ -86,10 +86,14 @@ export const LOCATION_QUERY = `#graphql-customer-account
       }
       roleAssignments(first: 50) {
         nodes {
+          # The assignment's own id: what companyContactRevokeRole revokes, and
+          # what a role change removes before assigning the new one.
+          id
           contact {
             id
           }
           role {
+            id
             name
             # What the viewer may change here. Read instead of the role's name:
             # names are editable in Admin, so matching on them would break
