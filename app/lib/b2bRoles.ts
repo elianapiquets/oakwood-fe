@@ -87,3 +87,24 @@ export function roleCanEdit(
     ),
   );
 }
+
+/**
+ * Whether a company has been approved for self-service editing.
+ *
+ * Shopify has no native pending state, so this reads our own `custom.approved`
+ * boolean metafield — the value arrives as the string `"true"` / `"false"`.
+ *
+ * **Only an explicit `"false"` blocks.** Absent counts as approved: companies
+ * predating self-serve signup carry no flag, and treating those as pending would
+ * lock their admins out of pages they already use.
+ *
+ * The cost of that choice: absent and *unreadable* are indistinguishable from
+ * here, so a read failure reads as approved. The metafield definition grants
+ * `customerAccount: READ`, and without it every company would silently look
+ * approved — which is exactly how this was broken before.
+ */
+export function companyIsApproved(
+  approvedValue: string | null | undefined,
+): boolean {
+  return approvedValue !== 'false';
+}

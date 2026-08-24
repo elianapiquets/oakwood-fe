@@ -74,3 +74,19 @@ export type PaymentTermsOption = {id: string; name: string};
 
 /** A company contact role — id and display name, e.g. "Location admin". */
 export type ContactRoleOption = {id: string; name: string};
+
+/**
+ * Creating a company creates its first location too, so the schema is the
+ * location's plus the company name — extended rather than redefined, so a new
+ * location field can't be added to one form and forgotten in the other.
+ */
+export const createCompanySchema = createLocationSchema.extend({
+  companyName: z.string().trim().min(1, 'Company name is required'),
+});
+
+export type CreateCompanyValues = z.infer<typeof createCompanySchema>;
+
+export const CREATE_COMPANY_DEFAULTS: CreateCompanyValues = {
+  ...CREATE_LOCATION_DEFAULTS,
+  companyName: '',
+};

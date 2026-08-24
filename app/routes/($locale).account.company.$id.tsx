@@ -13,7 +13,7 @@ import {
   updateCompanyLocationTax,
 } from '~/lib/backend';
 import {locationIdToParam, locationParamToGid} from '~/lib/orderFilters';
-import {roleCanEdit} from '~/lib/b2bRoles';
+import {companyIsApproved, roleCanEdit} from '~/lib/b2bRoles';
 import {
   CompanyBreadcrumb,
   CompanyCard,
@@ -79,7 +79,14 @@ const NO_PERMISSIONS: LocationPermissions = {
 function locationPermissions(
   viewerContactId: string | null,
   roleAssignments: any[],
+  /**
+   * Our own `custom.approved` flag. An unapproved company is read-only for
+   * everyone, whatever their role — the point of the gate is that a
+   * self-created company can't configure itself before a human has seen it.
+   */
+  approvedValue?: string | null,
 ): LocationPermissions {
+  if (!companyIsApproved(approvedValue)) return NO_PERMISSIONS;
   if (!viewerContactId) return NO_PERMISSIONS;
 
   const mine = roleAssignments.find(
@@ -158,6 +165,7 @@ export async function action({context, params, request}: Route.ActionArgs) {
   const permissions = locationPermissions(
     contact?.id ?? null,
     data?.companyLocation?.roleAssignments?.nodes ?? [],
+    contact?.company?.approved?.value ?? null,
   );
 
   if (intent === 'tax') {
@@ -479,6 +487,10 @@ export async function loader({context, params}: Route.LoaderArgs) {
     permissions: locationPermissions(
       contact?.id ?? null,
       location.roleAssignments?.nodes ?? [],
+      contact?.company?.approved?.value ?? null,
+    ),
+    pendingApproval: !companyIsApproved(
+      contact?.company?.approved?.value ?? null,
     ),
     companyName: contact?.company?.name ?? null,
     contacts,
@@ -496,6 +508,7 @@ export default function CompanyLocationPage() {
     shippingAddress,
     billingAddress,
     permissions,
+    pendingApproval,
     contactRoleOptions,
     paymentTermsOptions,
     companyName,
@@ -527,6 +540,13 @@ export default function CompanyLocationPage() {
         <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
           <span aria-hidden="true">🏢</span>
           {companyName}
+        </p>
+      ) : null}
+
+      {pendingApproval ? (
+        <p className="mt-6 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          This company is awaiting review. You can see everything here, but
+          changes are disabled until it&apos;s approved.
         </p>
       ) : null}
 

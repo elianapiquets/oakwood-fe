@@ -4,6 +4,7 @@ import type {Route} from './+types/($locale).account.company._index';
 import {getRootSeo} from '~/lib/seo';
 import {getPathPrefix} from '~/lib/i18n';
 import {locationIdToParam} from '~/lib/orderFilters';
+import {companyIsApproved} from '~/lib/b2bRoles';
 import {
   CompanyBreadcrumb,
   CompanyCard,
@@ -68,11 +69,16 @@ export async function loader({context}: Route.LoaderArgs) {
     url: `${getPathPrefix(storefront)}/account/company`,
   };
 
-  return {company, locations, seo};
+  return {
+    company,
+    locations,
+    pendingApproval: !companyIsApproved(company.approved?.value ?? null),
+    seo,
+  };
 }
 
 export default function CompanyPage() {
-  const {company, locations} = useLoaderData<typeof loader>();
+  const {company, locations, pendingApproval} = useLoaderData<typeof loader>();
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-6 py-8">
@@ -80,6 +86,13 @@ export default function CompanyPage() {
       <h1 className="mt-1 mb-6 text-3xl font-extrabold tracking-tight text-navy">
         {company.name}
       </h1>
+
+      {pendingApproval ? (
+        <p className="mb-6 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          This company is awaiting review. You can see everything here, but
+          changes are disabled until it&apos;s approved.
+        </p>
+      ) : null}
 
       <CompanyCard title="Display Name">
         <div className="flex items-center gap-3 px-4 py-4">
@@ -100,13 +113,15 @@ export default function CompanyPage() {
         count={locations.length}
         className="mt-6"
         action={
-          <Link
-            to="/account/company/create-location"
-            prefetch="intent"
-            className="rounded bg-navy px-3 py-1.5 text-sm font-semibold !text-white no-underline hover:opacity-90"
-          >
-            + Add Location
-          </Link>
+          pendingApproval ? null : (
+            <Link
+              to="/account/company/create-location"
+              prefetch="intent"
+              className="rounded bg-navy px-3 py-1.5 text-sm font-semibold !text-white no-underline hover:opacity-90"
+            >
+              + Add Location
+            </Link>
+          )
         }
       >
         <ul className="divide-y divide-slate-100">

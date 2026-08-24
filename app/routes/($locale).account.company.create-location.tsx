@@ -5,7 +5,6 @@ import type {Route} from './+types/($locale).account.company.create-location';
 import {getRootSeo} from '~/lib/seo';
 import {getPathPrefix} from '~/lib/i18n';
 import {locationIdToParam} from '~/lib/orderFilters';
-import {slugify} from '~/lib/slug';
 import {
   createCompanyLocation,
   fetchPaymentTermsTemplates,
@@ -142,9 +141,12 @@ export async function action({request, context}: Route.ActionArgs) {
 
   const input = {
     name: values.name,
-    // A blank Location ID becomes a slug of the name, so every location has a
-    // stable external identifier.
-    externalId: values.externalId || slugify(values.name),
+    // Only sent when the customer typed one. A generated slug looked
+    // helpful but Shopify enforces uniqueness on externalId and **keeps it
+    // reserved after deletion**, so any rolled-back attempt permanently
+    // burned that name — rejected as taken while appearing in no listing or
+    // search. An id the customer chose is at least visible and fixable.
+    ...(values.externalId ? {externalId: values.externalId} : {}),
     // Shopify creates a location with no contacts, which the account pages then
     // 404 on: they authorize against the customer's own
     // `companyContacts.locations`. Assigning the creator makes the location they

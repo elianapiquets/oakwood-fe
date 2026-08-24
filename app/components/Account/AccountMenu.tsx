@@ -13,6 +13,13 @@ const NAV_ITEMS = [
 // Only for B2B customers: /account/company 404s without a company.
 const COMPANY_NAV_ITEM = {label: 'Company', to: '/account/company'};
 
+// The mirror image: a customer with no company can create one. Shown *instead*
+// of Company, since a customer can only ever belong to one.
+const CREATE_COMPANY_NAV_ITEM = {
+  label: 'Create a company',
+  to: '/account/company/create',
+};
+
 export function AccountMenu({
   name,
   email,
@@ -29,7 +36,10 @@ export function AccountMenu({
   const [open, setOpen] = useState(false);
   const {setModalOpen} = useB2BLocation();
   const initial = name.charAt(0).toUpperCase();
-  const navItems = company ? [...NAV_ITEMS, COMPANY_NAV_ITEM] : NAV_ITEMS;
+  const navItems = [
+    ...NAV_ITEMS,
+    company ? COMPANY_NAV_ITEM : CREATE_COMPANY_NAV_ITEM,
+  ];
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

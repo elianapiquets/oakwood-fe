@@ -1,3 +1,4 @@
+export * from './CreateCompanyForm';
 export * from './AddContactDialog';
 export * from './B2BLocationProvider';
 export * from './B2BLocationSelector';
@@ -7,3 +8,4 @@ export * from './LocationAddressCard';
 export * from './LocationTaxCard';
 export * from './LocationPaymentTermsCard';
 export * from './LocationContactActions';
+export * from './LocationFields';

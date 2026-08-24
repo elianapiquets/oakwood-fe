@@ -19,6 +19,11 @@ export const LOCATION_QUERY = `#graphql-customer-account
           company {
             id
             name
+            # Our own approval flag: a boolean, readable here only because its
+            # definition grants customerAccount: READ. "false" blocks editing.
+            approved: metafield(namespace: "custom", key: "approved") {
+              value
+            }
           }
           locations(first: 50) {
             nodes {

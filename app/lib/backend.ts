@@ -510,3 +510,46 @@ export async function updateCompanyLocationContact(
     };
   }
 }
+
+/**
+ * Creates a company with its first location and makes the customer its admin.
+ *
+ * `customerId` comes from the signed-in session in the route, never a form.
+ * Failures are returned rather than swallowed: the backend rolls the company
+ * back if the creator can't be assigned, so an error here means nothing was
+ * created and the message is worth showing.
+ */
+export async function createCompany(body: {
+  customerId: string;
+  companyName: string;
+  location: CreateCompanyLocationBody & {name: string};
+}): Promise<
+  {ok: true; warning?: string} | {ok: false; error: string}
+> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/companies`, {
+      method: 'POST',
+      headers: {...BACKEND_HEADERS, 'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | {ok?: boolean; error?: string; warning?: string}
+      | null;
+
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.error ?? `Backend responded ${response.status}`,
+      };
+    }
+
+    return {ok: true, ...(payload.warning ? {warning: payload.warning} : {})};
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : 'Could not reach the backend',
+    };
+  }
+}
