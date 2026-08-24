@@ -4,18 +4,6 @@ export const BACKEND_HEADERS: HeadersInit = {
   'x-api-key': process.env.BACKEND_API_KEY ?? '',
 };
 
-export type BackendCollection = {
-  id: string;
-  title: string;
-  handle: string;
-  image: {
-    url: string;
-    altText: string | null;
-    width: number | null;
-    height: number | null;
-  } | null;
-};
-
 export type BackendChemistry = {
   casNumber: string | null;
   molecularFormula: string | null;
@@ -71,21 +59,6 @@ export async function fetchProductByHandle(
   })
     .then((r) => (r.ok ? (r.json() as Promise<BackendProduct>) : null))
     .catch(() => null);
-}
-
-export async function fetchCollections(): Promise<BackendCollection[]> {
-  return fetch(`${BACKEND_URL}/api/collections`, {headers: BACKEND_HEADERS})
-    .then((r) => (r.ok ? (r.json() as Promise<BackendCollection[]>) : []))
-    .catch(() => []);
-}
-
-export async function fetchProducts(limit?: number): Promise<BackendProduct[]> {
-  const url = limit
-    ? `${BACKEND_URL}/api/products?limit=${limit}`
-    : `${BACKEND_URL}/api/products`;
-  return fetch(url, {headers: BACKEND_HEADERS})
-    .then((r) => (r.ok ? (r.json() as Promise<BackendProduct[]>) : []))
-    .catch(() => []);
 }
 
 /**

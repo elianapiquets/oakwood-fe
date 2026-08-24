@@ -1,6 +1,5 @@
 import type {Route} from './+types/($locale)._index';
 import {getSeoMeta, type SeoConfig} from '@shopify/hydrogen';
-import {fetchCollections, fetchProducts} from '~/lib/backend';
 import {getRootSeo} from '~/lib/seo';
 import {HomeHero} from '~/components/home/HomeHero';
 import {HomeInfoBar} from '~/components/home/HomeInfoBar';
@@ -11,16 +10,13 @@ export const meta: Route.MetaFunction = ({data, matches}) => {
   return getSeoMeta(getRootSeo(matches), data?.seo) ?? [];
 };
 
-export async function loader(args: Route.LoaderArgs) {
-  const deferredData = loadDeferredData(args);
-  const criticalData = await loadCriticalData(args);
-  return {...deferredData, ...criticalData};
-}
-
-async function loadCriticalData({context}: Route.LoaderArgs) {
-  // TODO: not yet rendered by the UI below — the homepage is on static UI for
-  // now. See app/components/home/.
-  const collections = await fetchCollections();
+/**
+ * The homepage is static UI (see `app/components/home/`), so the loader only
+ * produces SEO. It previously also fetched collections and eight recommended
+ * products; nothing rendered either, so both were doing work on every request
+ * for output no component read.
+ */
+export async function loader({context}: Route.LoaderArgs) {
   const pathPrefix = getPathPrefix(context.storefront);
 
   const seo: SeoConfig = {
@@ -31,17 +27,7 @@ async function loadCriticalData({context}: Route.LoaderArgs) {
     ...(pathPrefix ? {url: pathPrefix} : {}),
   };
 
-  return {
-    isShopLinked: Boolean(context.env.PUBLIC_STORE_DOMAIN),
-    featuredCollection: collections[0] ?? null,
-    allCollections: collections,
-    seo,
-  };
-}
-
-function loadDeferredData(_args: Route.LoaderArgs) {
-  const recommendedProducts = fetchProducts(8).catch(() => []);
-  return {recommendedProducts};
+  return {seo};
 }
 
 export default function Homepage() {

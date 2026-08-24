@@ -65,14 +65,18 @@ dead, so keep this column honest.
 
 | Method | Endpoint | Client | Called from |
 |---|---|---|---|
-| `GET` | `/api/products` | `fetchProducts` | home page (8 recommended) |
 | `GET` | `/api/products/by-handle/[handle]` | `fetchProductByHandle` | product detail |
-| `GET` | `/api/collections` | `fetchCollections` | collections index, home |
 | `GET` | `/api/search` | `searchBackend` (`app/lib/search.ts`) | `/search` |
 | `GET` | `/api/health` | — | liveness only |
 
-Collection **detail** does not use the backend: `collections/$handle` and
-`collections/all` both go through `loadCatalogData`.
+A caller here means the data **reaches a rendered component**, not merely that a
+loader calls the client. The homepage is static UI, so its loader fetched
+collections and products that nothing displayed — worth checking against the
+component, not the import, before adding a row.
+
+**Collections are not here at all.** The catalog reads them from the Storefront
+API via `loadCatalogData`, which carries buyer context so B2B pricing applies —
+the Admin API has no buyer context, so it could never serve them correctly.
 
 ## Not the backend
 
