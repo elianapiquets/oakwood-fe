@@ -74,19 +74,6 @@ dead, so keep this column honest.
 Collection **detail** does not use the backend: `collections/$handle` and
 `collections/all` both go through `loadCatalogData`.
 
-### Removed as unused
-
-Built and never wired up, or superseded. Deleted from both repos along with their
-clients, lib functions and types:
-
-| Endpoint | Why it went |
-|---|---|
-| `GET /api/collections/[handle]` | superseded by `loadCatalogData` |
-| `GET /api/pages/[handle]` | `fetchPage` had no caller |
-| `GET /api/products/[sku]` | never had a client at all |
-| `GET /api/products?handles=` | `fetchChemistryMap` had no caller |
-| `GET /api/companies` | only fed the removed company picker — `POST` remains |
-
 ## Not the backend
 
 Two things look like they belong here but don't:
